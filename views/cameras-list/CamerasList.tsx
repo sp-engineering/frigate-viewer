@@ -12,6 +12,7 @@ import {
 import {selectCamerasNumColumns, selectServer} from '../../store/settings';
 import {useAppDispatch, useAppSelector} from '../../store/store';
 import {menuButton, useMenu} from '../menu/menuHelpers';
+import {usePreviewActive} from '../camera-preview/usePreviewActive';
 import {CameraTile} from './CameraTile';
 import {messages} from './messages';
 import {useNoServer} from '../settings/useNoServer';
@@ -43,6 +44,7 @@ export const CamerasList: NavigationFunctionComponent = ({componentId}) => {
 
   useMenu(componentId, 'camerasList');
   useNoServer();
+  const active = usePreviewActive(componentId);
   const [loading, setLoading] = useState(true);
   const server = useAppSelector(selectServer);
   const cameras = useAppSelector(selectAvailableCameras);
@@ -109,7 +111,11 @@ export const CamerasList: NavigationFunctionComponent = ({componentId}) => {
       <FlatList
         data={cameras}
         renderItem={({item}) => (
-          <CameraTile cameraName={item} componentId={componentId} />
+          <CameraTile
+            cameraName={item}
+            componentId={componentId}
+            active={active}
+          />
         )}
         key={numColumns}
         keyExtractor={cameraName => cameraName}

@@ -1,20 +1,17 @@
-import React, {FC, useEffect, useRef, useState} from 'react';
+import React, {FC} from 'react';
 import type {PropsWithChildren} from 'react';
-import {Image, ImageStyle, View} from 'react-native';
-import {useAppSelector} from '../../store/store';
-import {
-  selectCamerasRefreshFrequency,
-  selectServer,
-} from '../../store/settings';
-import {authorizationHeader, buildServerApiUrl} from '../../helpers/rest';
+import {ImageStyle, View} from 'react-native';
+import {authorizationHeader} from '../../helpers/rest';
+import {useCameraFrame} from './useCameraFrame';
 import {ZoomableImage} from '../../components/ZoomableImage';
 import {useStyles} from '../../helpers/colors';
 
 type LivePreviewProps = PropsWithChildren<{
   cameraName: string;
+  active: boolean;
 }>;
 
-export const LivePreview: FC<LivePreviewProps> = ({cameraName}) => {
+export const LivePreview: FC<LivePreviewProps> = ({cameraName, active}) => {
   const styles = useStyles(() => ({
     image: {
       width: '100%',
@@ -22,52 +19,21 @@ export const LivePreview: FC<LivePreviewProps> = ({cameraName}) => {
     },
   }));
 
-  const [lastImageSrc, setLastImageSrc] = useState<string | undefined>(
-    undefined,
-  );
-  const server = useAppSelector(selectServer);
-  const refreshFrequency = useAppSelector(selectCamerasRefreshFrequency);
-  const interval = useRef<NodeJS.Timeout>();
-
-  const getLastImageUrl = () =>
-    `${buildServerApiUrl(
-      server,
-    )}/${cameraName}/latest.jpg?bbox=1&ts=${new Date().toISOString()}`;
-
-  const updateLastImageUrl = async () => {
-    const lastImageUrl = getLastImageUrl();
-    Image.getSizeWithHeaders(lastImageUrl, authorizationHeader(server), () => {
-      setLastImageSrc(lastImageUrl);
-    });
-  };
-
-  useEffect(() => {
-    updateLastImageUrl();
-    const removeRefreshing = () => {
-      if (interval.current) {
-        clearInterval(interval.current);
-      }
-    };
-    removeRefreshing();
-    interval.current = setInterval(async () => {
-      updateLastImageUrl();
-    }, refreshFrequency * 1000);
-    return removeRefreshing;
-  }, [cameraName, setLastImageSrc, server, refreshFrequency]);
+  const frame = useCameraFrame(cameraName, active);
 
   return (
     <View>
-      {lastImageSrc && (
+      {frame && (
         <ZoomableImage
           source={{
-            uri: lastImageSrc,
-            headers: authorizationHeader(server),
+            uri: frame.uri,
+            headers: authorizationHeader(frame.server),
           }}
           style={styles.image as ImageStyle}
           fadeDuration={0}
           resizeMode="contain"
           resizeMethod="scale"
-          onLoad={updateLastImageUrl}
+          onLoad={frame.refresh}
         />
       )}
     </View>
