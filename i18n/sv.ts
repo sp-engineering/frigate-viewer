@@ -22,6 +22,7 @@ export default {
   'cameraEvents.topBar.specificCamera.title': 'Händelser från {cameraName}',
   'cameraEvents.noEvents': 'Inga händelser',
   'cameraEvents.labels.inProgressLabel': 'Pågår',
+  'cameraEvents.action.retry': 'Försök igen',
   'cameraEvents.action.delete': 'Ta bort',
   'cameraEvents.action.retain': 'Behåll',
   'cameraEvents.action.unretain': 'Inte behålla',

@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useIntl} from 'react-intl';
-import {Dimensions, FlatList, Text, ToastAndroid} from 'react-native';
+import {Button, Dimensions, FlatList, Text, ToastAndroid} from 'react-native';
 import {Navigation, NavigationFunctionComponent} from 'react-native-navigation';
 import {useRest} from '../../helpers/rest';
 import {
@@ -23,6 +23,7 @@ import {
 } from '../events-filters/eventsFiltersHelpers';
 import {menuButton, useMenu} from '../menu/menuHelpers';
 import {CameraEvent, ICameraEvent} from './CameraEvent';
+import {EventPager, PAGE_SIZE} from './eventPager';
 import {messages} from './messages';
 import {useNoServer} from '../settings/useNoServer';
 import {Background} from '../../components/Background';
@@ -30,7 +31,6 @@ import {useOrientation} from '../../helpers/screen';
 import {Share} from './Share';
 import {useStyles} from '../../helpers/colors';
 import {Refresh} from '../../components/Refresh';
-import {View} from 'react-native-ui-lib';
 
 export interface ICameraEventsProps {
   cameraNames?: string[];
@@ -68,7 +68,8 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
   const listRef = useRef<FlatList<ICameraEvent>>(null);
   const [refreshing, setRefreshing] = useState(true);
   const [events, setEvents] = useState<ICameraEvent[]>([]);
-  const [endReached, setEndReached] = useState<boolean>(false);
+  const pager = useRef<EventPager<ICameraEvent>>();
+  const [failedPage, setFailedPage] = useState<'refresh' | 'more'>();
   const [snapshotDimensions, setSnapshotDimensions] =
     useState<[number, number]>();
   const [sharedEvent, setSharedEvent] = useState<ICameraEvent>();
@@ -93,7 +94,7 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
       (filtersLabels.length || 0) +
       (filtersZones.length || 0) +
       (filtersRetained ? 1 : 0),
-    [filtersCameras, filtersLabels, filtersZones],
+    [filtersCameras, filtersLabels, filtersZones, filtersRetained],
   );
 
   useEffect(() => {
@@ -124,7 +125,7 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
             rightButtons: [filterButton(filterCount)],
           },
     });
-  }, [componentId, intl, cameraNames, filterCount]);
+  }, [componentId, intl, cameraNames, filterCount, retained, isSpecificCamera]);
 
   useEffect(() => {
     Navigation.updateProps('FilterButton', {
@@ -141,73 +142,93 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
         : {}),
       ...(filtersLabels.length > 0 ? {labels: filtersLabels.join(',')} : {}),
       ...(filtersZones.length > 0 ? {zones: filtersZones.join(',')} : {}),
-      ...(!refreshing && events.length > 0
-        ? {before: `${events[events.length - 1].start_time}`}
-        : {}),
       favorites: retained || filtersRetained ? '1' : '0',
-      limit: '100',
+      limit: String(PAGE_SIZE),
       include_thumbnails: '0',
     }),
     [
       cameraNames,
-      events,
+      retained,
       filtersCameras,
       filtersLabels,
       filtersZones,
       filtersRetained,
-      refreshing,
     ],
   );
 
-  const watchEndReached = (data: ICameraEvent[]) => {
-    if (data.length === 0) {
-      setEndReached(true);
+  const loadPage = async (first: boolean) => {
+    if (first) {
+      setFailedPage(undefined);
+      pager.current = new EventPager<ICameraEvent>();
+      setRefreshing(true);
+    }
+    const current = pager.current;
+    if (!current) {
+      return;
+    }
+
+    try {
+      const page = await current.next(before =>
+        get<ICameraEvent[]>(server, 'events', {
+          queryParams: {
+            ...eventsQueryParams,
+            ...(before !== undefined ? {before: String(before)} : {}),
+          },
+        }),
+      );
+      if (!page || current !== pager.current) {
+        return;
+      }
+      setFailedPage(undefined);
+      if (first) {
+        setEvents(page);
+        listRef.current?.scrollToOffset({offset: 0, animated: false});
+      } else if (page.length) {
+        setEvents(previous => [...previous, ...page]);
+      }
+    } catch {
+      if (current === pager.current) {
+        setFailedPage(first ? 'refresh' : 'more');
+      }
+    } finally {
+      if (first && current === pager.current) {
+        setRefreshing(false);
+      }
     }
   };
 
   const refresh = () => {
-    setEndReached(false);
-    setRefreshing(true);
-  };
-
-  useEffect(() => {
     if (server.host) {
-      if (refreshing) {
-        get<ICameraEvent[]>(server, `events`, {queryParams: eventsQueryParams})
-          .then(data => {
-            watchEndReached(data);
-            setEvents(data);
-            if (data.length > 0) {
-              listRef.current?.scrollToIndex({index: 0});
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            setRefreshing(false);
-          });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshing]);
-
-  const loadMore = () => {
-    if (!endReached) {
-      get<ICameraEvent[]>(server, `events`, {
-        queryParams: eventsQueryParams,
-      }).then(data => {
-        watchEndReached(data);
-        setEvents([...events, ...data]);
-      });
+      loadPage(true);
     }
   };
 
   useEffect(() => {
-    refresh();
+    setEvents([]);
+    if (server.host) {
+      refresh();
+    } else {
+      setFailedPage(undefined);
+      setRefreshing(false);
+    }
+    return () => {
+      pager.current = undefined;
+    };
+    // useRest returns a new get function on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersCameras, filtersLabels, filtersZones, filtersRetained]);
+  }, [server, eventsQueryParams]);
+
+  const retry = failedPage ? (
+    <Button
+      title={intl.formatMessage(messages['action.retry'])}
+      onPress={() => loadPage(failedPage === 'refresh')}
+    />
+  ) : null;
 
   const onDelete = (deletedIds: string[]) => {
-    setEvents(events.filter(event => !deletedIds.includes(event.id)));
+    setEvents(previous =>
+      previous.filter(event => !deletedIds.includes(event.id)),
+    );
   };
 
   const onSnapshotDimensions = (width: number, height: number) => {
@@ -258,15 +279,15 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
 
   return (
     <Background>
-      {!refreshing && events.length === 0 && (
-        <View>
-          <Refresh refreshing={refreshing} onRefresh={refresh} />
-          <Text style={styles.noEvents}>
-            {intl.formatMessage(messages['noEvents'])}
-          </Text>
-        </View>
-      )}
       <FlatList
+        key={numColumns}
+        ListEmptyComponent={
+          !refreshing && !failedPage ? (
+            <Text style={styles.noEvents}>
+              {intl.formatMessage(messages['noEvents'])}
+            </Text>
+          ) : null
+        }
         ref={listRef}
         data={events}
         renderItem={({item}) => (
@@ -281,7 +302,11 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
         )}
         keyExtractor={data => data.id}
         initialNumToRender={30}
-        onEndReached={loadMore}
+        onEndReached={
+          refreshing || failedPage ? undefined : () => loadPage(false)
+        }
+        ListHeaderComponent={failedPage === 'refresh' ? retry : null}
+        ListFooterComponent={failedPage === 'more' ? retry : null}
         onEndReachedThreshold={0.5}
         numColumns={numColumns}
         refreshControl={<Refresh refreshing={refreshing} onRefresh={refresh} />}
