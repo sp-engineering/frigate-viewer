@@ -33,12 +33,13 @@ declare module '@lunarr/vlc-player' {
 
     /* Internal events */
     // onVideoLoadStart?: (loadEvent: any) => void;
-    // onVideoStateChange?: (stateChangeEvent: any) => void;
+    onVideoStateChange?: (event: {type: string}) => void;
     // onVideoProgress?: (progressEvent: any) => void;
     // onSnapshot?: (snapshotEvent: any) => void;
     // onLoadStart?: (loadStartEvent: any) => void;
 
     source: Source | number;
+    initOptions?: string[];
     play?: (paused: boolean) => void;
     snapshot?: (path: string) => void;
     onError?: (state: State) => void;

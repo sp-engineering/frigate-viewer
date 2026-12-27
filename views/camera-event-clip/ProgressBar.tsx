@@ -74,6 +74,7 @@ export const ProgressBar: FC<IProgressBarProps> = ({
 
   const ballPos = useSharedValue<number | undefined>(undefined);
   const trackRef = useAnimatedRef();
+  const wasPaused = useSharedValue(false);
 
   const animatedBall = useAnimatedStyle(() => ({
     display: ballPos.value !== undefined ? 'flex' : 'none',
@@ -87,54 +88,47 @@ export const ProgressBar: FC<IProgressBarProps> = ({
 
   const durationStr = useMemo(() => formatVideoTime(duration), [duration]);
 
-  const percentage = useMemo(
-    () => `${(currentTime / duration) * 100}%`,
-    [currentTime, duration],
-  );
-
-  const play = useCallback(() => {
-    if (onPausePress) {
-      onPausePress(false);
-    }
-  }, [onPausePress]);
-
-  const pause = useCallback(() => {
-    if (onPausePress) {
-      onPausePress(true);
-    }
-  }, [onPausePress]);
+  const fraction = duration > 0 ? currentTime / duration : 0;
+  const percentage = `${Math.min(1, Math.max(0, fraction)) * 100}%`;
 
   const togglePause = useCallback(() => {
-    if (onPausePress) {
-      onPausePress(!paused);
-    }
-  }, [onPausePress]);
+    onPausePress?.(!paused);
+  }, [onPausePress, paused]);
 
-  const seek = useCallback((seekPos: number) => {
-    if (onSeek) {
-      const seekTime = seekPos * duration;
-      onSeek(seekTime);
-    }
-  }, []);
+  const seek = useCallback(
+    (seekPos: number) => {
+      if (duration > 0) {
+        onSeek?.(seekPos * duration);
+      }
+    },
+    [duration, onSeek],
+  );
 
   const tapGesture = Gesture.Manual()
     .hitSlop({top: 26, bottom: 6})
     .onTouchesDown((event, manager) => {
       manager.activate();
       const trackMeasurements = measure(trackRef);
-      if (trackMeasurements) {
+      if (trackMeasurements && trackMeasurements.width > 0) {
         ballPos.value = clamp(
           event.allTouches[0].x,
           0,
           trackMeasurements.width,
         );
-        runOnJS(pause)();
+        wasPaused.value = paused;
+        if (!paused && onPausePress) {
+          runOnJS(onPausePress)(true);
+        }
         runOnJS(seek)(ballPos.value / trackMeasurements.width);
       }
     })
     .onTouchesMove(event => {
       const trackMeasurements = measure(trackRef);
-      if (trackMeasurements && ballPos.value !== undefined) {
+      if (
+        trackMeasurements &&
+        trackMeasurements.width > 0 &&
+        ballPos.value !== undefined
+      ) {
         ballPos.value = clamp(
           event.allTouches[0].x,
           0,
@@ -146,19 +140,22 @@ export const ProgressBar: FC<IProgressBarProps> = ({
     .onTouchesUp((event, manager) => {
       if (event.numberOfTouches === 0) {
         manager.end();
-        runOnJS(play)();
-        ballPos.value = undefined;
       }
+    })
+    .onFinalize(() => {
+      if (ballPos.value !== undefined && onPausePress) {
+        runOnJS(onPausePress)(wasPaused.value);
+      }
+      ballPos.value = undefined;
     });
 
   return (
     <View style={[styles.playerBar]}>
       <TouchableHighlight onPress={togglePause}>
-        {paused ? (
-          <IconOutline name="pause" color={theme.text} />
-        ) : (
-          <IconOutline name="caret-right" color={theme.text} />
-        )}
+        <IconOutline
+          name={paused ? 'caret-right' : 'pause'}
+          color={theme.text}
+        />
       </TouchableHighlight>
       <Text style={[styles.playerBarText]}>{currentTimeStr}</Text>
       <GestureDetector gesture={tapGesture}>

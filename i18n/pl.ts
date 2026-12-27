@@ -29,6 +29,8 @@ export default {
   'cameraEvents.action.share': 'Udostępnij',
   'cameraEvents.share.snapshot.label': 'Migawka',
   'cameraEvents.share.clip.label': 'Nagranie',
+  'cameraEvents.clip.retry': 'Spróbuj ponownie',
+  'cameraEvents.clip.error': 'Nie można odtworzyć tego nagrania.',
   'cameraEvents.toast.noClip': 'To zdarzenie nie ma nagrania.',
   'eventsFilters.cameras.title': 'Kamery',
   'eventsFilters.labels.title': 'Etykiety',

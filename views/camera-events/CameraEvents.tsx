@@ -21,6 +21,7 @@ import {
   filterButton,
   useEventsFilters,
 } from '../events-filters/eventsFiltersHelpers';
+import {presentClip} from '../camera-event-clip/presentClip';
 import {menuButton, useMenu} from '../menu/menuHelpers';
 import {CameraEvent, ICameraEvent} from './CameraEvent';
 import {messages} from './messages';
@@ -230,23 +231,7 @@ export const CameraEvents: NavigationFunctionComponent<ICameraEventsProps> = ({
 
   const showEventClip = (event: ICameraEvent) => {
     if (event.has_clip) {
-      Navigation.showModal({
-        component: {
-          name: 'CameraEventClip',
-          passProps: {
-            event,
-          },
-          options: {
-            layout: {
-              orientation: [
-                lockLandscapePlaybackOrientation ? 'sensorLandscape' : 'sensor',
-              ],
-            },
-          },
-        },
-      }).then(componentId => {
-        setComponentId(componentId);
-      });
+      presentClip(event, lockLandscapePlaybackOrientation).then(setComponentId);
     } else {
       ToastAndroid.showWithGravity(
         intl.formatMessage(messages['toast.noClip']),
