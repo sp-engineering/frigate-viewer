@@ -28,6 +28,8 @@ export default {
   'cameraEvents.action.share': 'Dela det',
   'cameraEvents.share.snapshot.label': 'Ögonblicksbild',
   'cameraEvents.share.clip.label': 'Klämma',
+  'cameraEvents.clip.retry': 'Försök igen',
+  'cameraEvents.clip.error': 'Det gick inte att spela upp klippet.',
   'cameraEvents.toast.noClip': 'Denna händelse har ingen klämma.',
   'eventsFilters.cameras.title': 'Kameror',
   'eventsFilters.labels.title': 'Etiketter',

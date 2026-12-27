@@ -28,6 +28,8 @@ export default {
   'cameraEvents.action.share': 'Compartilhe',
   'cameraEvents.share.snapshot.label': 'Instantâneo',
   'cameraEvents.share.clip.label': 'Clip',
+  'cameraEvents.clip.retry': 'Tentar novamente',
+  'cameraEvents.clip.error': 'Não foi possível reproduzir este clipe.',
   'cameraEvents.toast.noClip': 'Este evento não tem clip.',
   'eventsFilters.cameras.title': 'Câmeras',
   'eventsFilters.labels.title': 'Etiquetas',

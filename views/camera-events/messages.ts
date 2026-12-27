@@ -12,5 +12,7 @@ export const messages = makeMessages('cameraEvents', {
   'action.share': 'Share',
   'share.snapshot.label': 'Snapshot',
   'share.clip.label': 'Clip',
+  'clip.retry': 'Try again',
+  'clip.error': 'Unable to play this clip.',
   'toast.noClip': 'This event has no clip.',
 });

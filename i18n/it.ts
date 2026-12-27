@@ -29,6 +29,8 @@ export default {
   'cameraEvents.action.share': 'Condividilo',
   'cameraEvents.share.snapshot.label': 'Istantanea',
   'cameraEvents.share.clip.label': 'Clip',
+  'cameraEvents.clip.retry': 'Riprova',
+  'cameraEvents.clip.error': 'Impossibile riprodurre questo video.',
   'cameraEvents.toast.noClip': 'Questo evento non ha clip.',
   'eventsFilters.cameras.title': 'Telecamere',
   'eventsFilters.labels.title': 'Etichette',

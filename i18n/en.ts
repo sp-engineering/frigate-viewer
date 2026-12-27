@@ -27,6 +27,8 @@ export default {
   'cameraEvents.action.share': 'Share',
   'cameraEvents.share.snapshot.label': 'Snapshot',
   'cameraEvents.share.clip.label': 'Clip',
+  'cameraEvents.clip.retry': 'Try again',
+  'cameraEvents.clip.error': 'Unable to play this clip.',
   'cameraEvents.toast.noClip': 'This event has no clip.',
   'eventsFilters.cameras.title': 'Cameras',
   'eventsFilters.labels.title': 'Labels',

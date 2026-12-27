@@ -29,6 +29,8 @@ export default {
   'cameraEvents.action.share': 'Поділіться цим',
   'cameraEvents.share.snapshot.label': 'знімок',
   'cameraEvents.share.clip.label': 'Кліп',
+  'cameraEvents.clip.retry': 'Спробувати ще раз',
+  'cameraEvents.clip.error': 'Не вдалося відтворити цей відеокліп.',
   'cameraEvents.toast.noClip': 'Ця подія не має кліпу.',
   'eventsFilters.cameras.title': 'Камери',
   'eventsFilters.labels.title': 'Мітки',

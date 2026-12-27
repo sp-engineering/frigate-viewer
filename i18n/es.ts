@@ -29,6 +29,8 @@ export default {
   'cameraEvents.action.share': 'Compártelo',
   'cameraEvents.share.snapshot.label': 'Snapshot',
   'cameraEvents.share.clip.label': 'Video',
+  'cameraEvents.clip.retry': 'Volver a intentar',
+  'cameraEvents.clip.error': 'No se pudo reproducir este video.',
   'cameraEvents.toast.noClip': 'Este evento no tiene video.',
   'eventsFilters.cameras.title': 'Cámaras',
   'eventsFilters.labels.title': 'Etiquetas',

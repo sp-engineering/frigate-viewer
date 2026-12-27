@@ -1,5 +1,5 @@
 import {IconOutline} from '@ant-design/icons-react-native';
-import React, {FC, useCallback, useMemo, useState} from 'react';
+import React, {FC, useCallback, useMemo, useRef, useState} from 'react';
 import Animated, {
   LightSpeedInLeft,
   LightSpeedInRight,
@@ -100,65 +100,47 @@ export const VideoHUD: FC<IVideoHUDProps> = ({
 }) => {
   const [seekTime, setSeekTime] = useState<number>();
 
-  const play = useCallback(() => {
-    if (onPaused) {
-      onPaused(false);
-    }
-  }, [onPaused]);
-
-  const pause = useCallback(() => {
-    if (onPaused) {
-      onPaused(true);
-    }
-  }, [onPaused]);
+  const wasPaused = useRef(false);
+  const target = useRef<number>();
 
   const togglePlay = useCallback(() => {
-    if (onPaused) {
-      onPaused(!paused);
-    }
+    onPaused?.(!paused);
   }, [paused, onPaused]);
 
-  const seek = useCallback(
-    (pos?: number) => {
-      if (onSeek && pos !== undefined) {
-        onSeek(pos);
-      }
-    },
-    [onSeek],
-  );
-
-  const tapGesture = Gesture.Tap()
-    .runOnJS(true)
-    .onEnd(() => {
-      togglePlay();
-    });
+  const tapGesture = Gesture.Tap().runOnJS(true).onEnd(togglePlay);
 
   const longPressGesture = Gesture.Pan()
     .runOnJS(true)
+    .enabled(currentTime !== undefined && (duration ?? 0) > 0)
     .minDistance(50)
     .onStart(() => {
-      pause();
+      wasPaused.current = paused;
+      onPaused?.(true);
     })
     .onUpdate(event => {
-      if (currentTime !== undefined && duration !== undefined) {
-        const position = currentTime / duration;
-        const distance = event.translationX;
-        const minmax = (value: number, min: number, max: number) =>
-          Math.max(min, Math.min(max, value));
-        const desiredPos = minmax(position + distance / 200, 0, 1);
-        setSeekTime(desiredPos * duration);
+      if (currentTime !== undefined && duration !== undefined && duration > 0) {
+        const position = currentTime / duration + event.translationX / 200;
+        target.current = Math.max(0, Math.min(1, position)) * duration;
+        setSeekTime(target.current);
       }
     })
-    .onEnd(() => {
-      seek(seekTime || 0);
-      play();
+    .onEnd((_, success) => {
+      if (success && target.current !== undefined) {
+        onSeek?.(target.current);
+      }
+      onPaused?.(wasPaused.current);
+      target.current = undefined;
       setSeekTime(undefined);
     });
 
   const formattedSeekTime = useMemo(
     () =>
-      seekTime !== undefined && duration !== undefined && currentTime !== undefined
-        ? `${seekTime > currentTime ? '+' : ''}${formatVideoTime(seekTime - currentTime)}`
+      seekTime !== undefined &&
+      duration !== undefined &&
+      currentTime !== undefined
+        ? `${seekTime > currentTime ? '+' : ''}${formatVideoTime(
+            seekTime - currentTime,
+          )}`
         : undefined,
     [seekTime, duration, currentTime],
   );
@@ -187,10 +169,7 @@ export const VideoHUD: FC<IVideoHUDProps> = ({
             {formattedSeekTime ? (
               <Text style={styles.bigText}>{formattedSeekTime}</Text>
             ) : (
-              <View>
-                {paused && <PauseIcon />}
-                {!paused && <PlayIcon />}
-              </View>
+              <View>{paused ? <PlayIcon /> : <PauseIcon />}</View>
             )}
           </View>
           <View style={styles.right}>
