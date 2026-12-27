@@ -1,9 +1,9 @@
 import React, {FC, useEffect, useMemo, useRef, useState} from 'react';
 import type {PropsWithChildren} from 'react';
-import {Dimensions, Image, StyleSheet, Text, View} from 'react-native';
+import {Dimensions, StyleSheet, Text, View} from 'react-native';
 import {Navigation} from 'react-native-navigation';
 import {Carousel} from 'react-native-ui-lib';
-import crashlytics from '@react-native-firebase/crashlytics';
+import {useCameraFrame} from '../camera-preview/useCameraFrame';
 import {useAppDispatch, useAppSelector} from '../../store/store';
 import {
   selectCamerasactionWhenPressed,
@@ -18,11 +18,7 @@ import {
 import {CameraLabels} from './CameraLabels';
 import {setFiltersLabels, setFiltersZones} from '../../store/events';
 import {ImagePreview} from './ImagePreview';
-import {
-  authorizationHeader,
-  buildServerApiUrl,
-  useRest,
-} from '../../helpers/rest';
+import {useRest} from '../../helpers/rest';
 import {ICameraEvent} from '../camera-events/CameraEvent';
 import {LastEvent} from './LastEvent';
 
@@ -45,12 +41,15 @@ const stylesFn = (numColumns: number) =>
 type CameraTileProps = PropsWithChildren<{
   componentId: string;
   cameraName: string;
+  active: boolean;
 }>;
 
-export const CameraTile: FC<CameraTileProps> = ({cameraName, componentId}) => {
-  const [lastImageSrc, setLastImageSrc] = useState<string | undefined>(
-    undefined,
-  );
+export const CameraTile: FC<CameraTileProps> = ({
+  cameraName,
+  componentId,
+  active,
+}) => {
+  const frame = useCameraFrame(cameraName, active);
   const [lastEvent, setLastEvent] = useState<ICameraEvent>();
   const dispatch = useAppDispatch();
   const server = useAppSelector(selectServer);
@@ -63,51 +62,52 @@ export const CameraTile: FC<CameraTileProps> = ({cameraName, componentId}) => {
   const lockLandscapePlaybackOrientation = useAppSelector(
     selectEventsLockLandscapePlaybackOrientation,
   );
-  const interval = useRef<NodeJS.Timeout>();
   const {get} = useRest();
-
-  const getLastImageUrl = () =>
-    `${buildServerApiUrl(
-      server,
-    )}/${cameraName}/latest.jpg?bbox=1&ts=${new Date().toISOString()}`;
-
-  const updateLastImageUrl = async () => {
-    const lastImageUrl = getLastImageUrl();
-    Image.getSizeWithHeaders(lastImageUrl, authorizationHeader(server), () => {
-      setLastImageSrc(lastImageUrl);
-    });
-  };
-
-  const getLastEvent = () => {
-    get<ICameraEvent[]>(server, `events`, {
-      queryParams: {
-        cameras: cameraName,
-        limit: '1',
-        include_thumbnails: '0',
-      },
-    }).then(data => {
-      if (data.length > 0) {
-        const event = data[0];
-        setLastEvent(event);
-      }
-    });
-  };
+  // useRest creates a new function on every render, including each live frame.
+  const request = useRef(get);
+  useEffect(() => {
+    request.current = get;
+  }, [get]);
 
   useEffect(() => {
-    updateLastImageUrl();
-    getLastEvent();
-    const removeRefreshing = () => {
-      if (interval.current) {
-        clearInterval(interval.current);
+    if (!active || !server.host) {
+      return;
+    }
+    let current = true;
+    let pending = false;
+    const getLastEvent = () => {
+      if (!current || pending) {
+        return;
       }
+      pending = true;
+      request
+        .current<ICameraEvent[]>(server, 'events', {
+          queryParams: {
+            cameras: cameraName,
+            limit: '1',
+            include_thumbnails: '0',
+          },
+        })
+        .then(data => {
+          if (current) {
+            setLastEvent(data[0]);
+          }
+        })
+        .catch(() => {
+          // useRest already reported the error. Retry on the next tick.
+        })
+        .finally(() => {
+          pending = false;
+        });
     };
-    removeRefreshing();
-    interval.current = setInterval(async () => {
-      updateLastImageUrl();
-      getLastEvent();
-    }, refreshFrequency * 1000);
-    return removeRefreshing;
-  }, [cameraName, setLastImageSrc, server, refreshFrequency]);
+
+    getLastEvent();
+    const timer = setInterval(getLastEvent, refreshFrequency * 1000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [active, cameraName, server, refreshFrequency]);
 
   const showCameraEvents = () => {
     Navigation.push(componentId, {
@@ -144,24 +144,20 @@ export const CameraTile: FC<CameraTileProps> = ({cameraName, componentId}) => {
     showCameraEvents();
   };
 
-  const onPreviewLoad = async () => {
-    if (liveView) {
-      updateLastImageUrl();
+  const onPreviewLoad = () => {
+    if (!active || !frame) {
+      return;
     }
-    if (lastImageSrc) {
-      try {
-        crashlytics().log(`Get camera preview size from ${lastImageSrc}`);
-        Image.getSize(lastImageSrc, (width, height) => {
-          const proportion = height / width;
-          const windowWidth = Dimensions.get('window').width;
-          const newHeight = (windowWidth * proportion) / numColumns;
-          setCameraHeight(newHeight);
-          if (newHeight !== previewHeight) {
-            dispatch(setCameraPreviewHeight(newHeight));
-          }
-        });
-      } catch (err) {
-        crashlytics().recordError(err as Error);
+    if (liveView) {
+      frame.refresh();
+    }
+    if (frame.width > 0 && frame.height > 0) {
+      const proportion = frame.height / frame.width;
+      const newHeight =
+        (Dimensions.get('window').width * proportion) / numColumns;
+      setCameraHeight(newHeight);
+      if (newHeight !== previewHeight) {
+        dispatch(setCameraPreviewHeight(newHeight));
       }
     }
   };
@@ -190,7 +186,7 @@ export const CameraTile: FC<CameraTileProps> = ({cameraName, componentId}) => {
         />
         <ImagePreview
           height={cameraHeight}
-          imageUrl={lastImageSrc}
+          imageUrl={frame?.uri}
           onPress={onImagePreviewPress}
           onPreviewLoad={onPreviewLoad}
         />
