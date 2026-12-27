@@ -23,6 +23,7 @@ export default {
   'cameraEvents.topBar.specificCamera.title': 'Eventi di {cameraName}',
   'cameraEvents.noEvents': 'Nessun evento',
   'cameraEvents.labels.inProgressLabel': 'In corso',
+  'cameraEvents.action.retry': 'Riprova',
   'cameraEvents.action.delete': 'Eliminare',
   'cameraEvents.action.retain': 'Conservare',
   'cameraEvents.action.unretain': 'Non conservare',

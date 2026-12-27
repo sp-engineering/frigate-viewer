@@ -6,6 +6,7 @@ export const messages = makeMessages('cameraEvents', {
   'topBar.specificCamera.title': 'Events of {cameraName}',
   noEvents: 'No events',
   'labels.inProgressLabel': 'In progress',
+  'action.retry': 'Try again',
   'action.delete': 'Delete',
   'action.retain': 'Retain',
   'action.unretain': 'Unretain',

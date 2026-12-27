@@ -23,6 +23,7 @@ export default {
   'cameraEvents.topBar.specificCamera.title': 'Події {cameraName}',
   'cameraEvents.noEvents': 'Немає подій',
   'cameraEvents.labels.inProgressLabel': 'У процесі',
+  'cameraEvents.action.retry': 'Спробувати ще раз',
   'cameraEvents.action.delete': 'Вилучити',
   'cameraEvents.action.retain': 'Зберігати',
   'cameraEvents.action.unretain': 'Не зберігається',
